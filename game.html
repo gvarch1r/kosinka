@@ -1,0 +1,1575 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Карточный Данжен</title>
+<!-- ===================================================================== -->
+<!-- СТИЛИ                                                                  -->
+<!-- ===================================================================== -->
+<style>
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0b1020;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+  }
+
+  /* Контейнер игры */
+  .dungeon-container {
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 1rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+    position: relative;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* === Заголовок === */
+  #dungeon-widget .game-header {
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+    color: white;
+    padding: 1.5rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #dungeon-widget .game-header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%);
+    animation: dungeon-rotate 22s linear infinite;
+  }
+
+  @keyframes dungeon-rotate {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+  }
+
+  #dungeon-widget .game-title {
+    font-size: 1.6rem;
+    font-weight: 800;
+    margin: 0 0 0.25rem;
+    position: relative;
+    z-index: 1;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    letter-spacing: 0.02em;
+  }
+
+  #dungeon-widget .game-subtitle {
+    font-size: 0.875rem;
+    opacity: 0.92;
+    position: relative;
+    z-index: 1;
+    margin: 0;
+  }
+
+  /* === Игровое поле — тёмная подземельная атмосфера === */
+  #dungeon-widget .game-content {
+    padding: 1rem 1.25rem 1.5rem;
+    background:
+      radial-gradient(120% 80% at 50% -10%, rgba(99, 102, 241, 0.18), transparent 60%),
+      linear-gradient(160deg, #161a2e 0%, #11132440 40%, #0d1020 100%),
+      #0e1122;
+    min-height: 540px;
+    position: relative;
+  }
+
+  /* === Статистика === */
+  #dungeon-widget .stats-container {
+    display: flex;
+    justify-content: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0.75rem;
+    backdrop-filter: blur(8px);
+    flex-wrap: wrap;
+  }
+
+  #dungeon-widget .stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0.5rem 0.85rem;
+    background: linear-gradient(135deg, rgba(255,255,255,0.07), rgba(255,255,255,0.02));
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0.6rem;
+    min-width: 92px;
+  }
+
+  #dungeon-widget .stat-label {
+    font-size: 0.66rem;
+    color: #9aa3c7;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  #dungeon-widget .stat-value {
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #eef1ff;
+  }
+
+  /* HP-блок занимает больше места */
+  #dungeon-widget .stat-card.hp-card { min-width: 168px; flex: 1; max-width: 220px; }
+
+  #dungeon-widget .hp-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+  }
+
+  #dungeon-widget .hp-heart {
+    font-size: 1rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 4px rgba(220, 38, 38, 0.6));
+    transition: transform 0.25s ease;
+  }
+
+  #dungeon-widget .hp-heart.pulse {
+    animation: heart-pulse 0.6s ease;
+  }
+
+  @keyframes heart-pulse {
+    0%   { transform: scale(1); }
+    30%  { transform: scale(1.5); }
+    55%  { transform: scale(0.9); }
+    100% { transform: scale(1); }
+  }
+
+  #dungeon-widget .hp-bar-wrap {
+    flex: 1;
+    height: 12px;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+
+  #dungeon-widget .hp-bar {
+    height: 100%;
+    width: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #dc2626 0%, #f59e0b 45%, #10b981 100%);
+    transition: width 0.55s cubic-bezier(.22,.61,.36,1);
+    position: relative;
+  }
+
+  #dungeon-widget .hp-bar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.35), transparent 55%);
+    border-radius: 999px;
+  }
+
+  #dungeon-widget .hp-num {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #eef1ff;
+    font-variant-numeric: tabular-nums;
+    min-width: 46px;
+    text-align: right;
+  }
+
+  /* === Слот экипированного оружия === */
+  #dungeon-widget .equip-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 0.85rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0.75rem;
+  }
+
+  #dungeon-widget .equip-caption {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  #dungeon-widget .equip-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #9aa3c7;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  #dungeon-widget .equip-info {
+    font-size: 0.8rem;
+    color: #cfd6f5;
+    font-weight: 600;
+  }
+
+  #dungeon-widget .equip-info .dull {
+    color: #fbbf24;
+    font-weight: 800;
+  }
+
+  #dungeon-widget .equip-slot {
+    width: 62px;
+    height: 88px;
+    border-radius: 0.5rem;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1.5px dashed rgba(251, 191, 36, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    transition: box-shadow 0.3s ease, border-color 0.3s ease;
+  }
+
+  #dungeon-widget .equip-slot.has-weapon {
+    border-style: solid;
+    border-color: rgba(251, 191, 36, 0.6);
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+  }
+
+  #dungeon-widget .equip-slot.flash {
+    animation: equip-flash 0.7s ease;
+  }
+
+  @keyframes equip-flash {
+    0%   { box-shadow: 0 0 0 rgba(251, 191, 36, 0); }
+    40%  { box-shadow: 0 0 28px rgba(251, 191, 36, 0.9); border-color: #fbbf24; }
+    100% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.35); }
+  }
+
+  /* === Карты === */
+  #dungeon-widget .room {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.7rem;
+    margin-bottom: 0.5rem;
+    min-height: 150px;
+  }
+
+  #dungeon-widget .card {
+    aspect-ratio: 5 / 7;
+    background: #fff;
+    border-radius: 0.6rem;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+    font-weight: 800;
+    border: 1.5px solid #e2e8f0;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    overflow: hidden;
+  }
+
+  #dungeon-widget .card.dealing {
+    animation: card-deal 0.45s cubic-bezier(.2,.7,.3,1) backwards;
+  }
+
+  @keyframes card-deal {
+    from { opacity: 0; transform: translateY(-24px) rotateX(60deg) scale(0.85); }
+    to   { opacity: 1; transform: translateY(0) rotateX(0) scale(1); }
+  }
+
+  #dungeon-widget .card:not(.disabled):hover {
+    transform: translateY(-6px) scale(1.03);
+    box-shadow: 0 14px 26px rgba(0, 0, 0, 0.5);
+    z-index: 5;
+  }
+
+  #dungeon-widget .card.disabled {
+    cursor: default;
+  }
+
+  /* Масти */
+  #dungeon-widget .card.hearts,
+  #dungeon-widget .card.diamonds { color: #dc2626; }
+  #dungeon-widget .card.clubs,
+  #dungeon-widget .card.spades   { color: #1f2937; }
+
+  /* Цветовая рамка-намёк на тип карты */
+  #dungeon-widget .card.monster { border-color: rgba(31, 41, 55, 0.25); }
+  #dungeon-widget .card.weapon  {
+    background: linear-gradient(160deg, #fff 70%, #fff7e6 100%);
+    border-color: rgba(251, 191, 36, 0.6);
+  }
+  #dungeon-widget .card.potion  {
+    background: linear-gradient(160deg, #fff 70%, #fdecec 100%);
+    border-color: rgba(220, 38, 38, 0.4);
+  }
+
+  #dungeon-widget .card .card-corner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    font-size: 1.05rem;
+  }
+  #dungeon-widget .card .card-corner.bottom {
+    align-self: flex-end;
+    transform: rotate(180deg);
+  }
+  #dungeon-widget .card .card-corner .suit { font-size: 0.95rem; }
+
+  #dungeon-widget .card .card-center {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2rem;
+    opacity: 0.92;
+    pointer-events: none;
+  }
+
+  /* Бэйдж-тип + сила, вычисляемый эффект (низ карты) */
+  #dungeon-widget .card .card-tag {
+    position: absolute;
+    bottom: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    padding: 2px 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+  }
+  #dungeon-widget .card .card-tag.t-monster { background: #1f2937; color: #fff; }
+  #dungeon-widget .card .card-tag.t-weapon  { background: #fbbf24; color: #1f2937; }
+  #dungeon-widget .card .card-tag.t-potion  { background: #10b981; color: #fff; }
+  #dungeon-widget .card .card-tag.t-dull    { background: #6b7280; color: #fff; }
+
+  /* Эффекты карты */
+  #dungeon-widget .card.resolving { pointer-events: none; }
+  #dungeon-widget .card.poof {
+    animation: card-poof 0.55s ease forwards;
+  }
+  @keyframes card-poof {
+    0%   { opacity: 1; transform: scale(1) rotate(0); }
+    35%  { transform: scale(1.12) rotate(-3deg); box-shadow: 0 0 30px rgba(220,38,38,0.7); }
+    100% { opacity: 0; transform: scale(0.4) rotate(14deg) translateY(20px); }
+  }
+  #dungeon-widget .card.heal-out {
+    animation: card-heal-out 0.55s ease forwards;
+  }
+  @keyframes card-heal-out {
+    0%   { opacity: 1; transform: scale(1); }
+    30%  { transform: scale(1.1); box-shadow: 0 0 30px rgba(16,185,129,0.8); }
+    100% { opacity: 0; transform: scale(0.5) translateY(-18px); }
+  }
+  #dungeon-widget .card.equip-out {
+    animation: card-equip-out 0.5s ease forwards;
+  }
+  @keyframes card-equip-out {
+    0%   { opacity: 1; transform: scale(1); }
+    40%  { transform: scale(1.08) translateY(-6px); box-shadow: 0 0 26px rgba(251,191,36,0.85); }
+    100% { opacity: 0; transform: scale(0.6) translateX(-30px); }
+  }
+
+  /* Искра удара (clash) */
+  #dungeon-widget .clash {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 70px;
+    height: 70px;
+    transform: translate(-50%, -50%) scale(0.3);
+    pointer-events: none;
+    z-index: 30;
+    background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(251,191,36,0.85) 35%, transparent 70%);
+    border-radius: 50%;
+    opacity: 0;
+    animation: clash-burst 0.45s ease forwards;
+  }
+  @keyframes clash-burst {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.2) rotate(0); }
+    35%  { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(25deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.6) rotate(45deg); }
+  }
+
+  /* Всплывающие числа урона/лечения */
+  #dungeon-widget .float-num {
+    position: absolute;
+    left: 50%;
+    top: 30%;
+    transform: translateX(-50%);
+    font-size: 1.5rem;
+    font-weight: 900;
+    pointer-events: none;
+    z-index: 40;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    animation: float-up 0.95s ease forwards;
+  }
+  #dungeon-widget .float-num.dmg  { color: #ff5a5a; }
+  #dungeon-widget .float-num.heal { color: #34d399; }
+  @keyframes float-up {
+    0%   { opacity: 0; transform: translateX(-50%) translateY(8px) scale(0.7); }
+    25%  { opacity: 1; transform: translateX(-50%) translateY(-6px) scale(1.15); }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-46px) scale(1); }
+  }
+
+  /* Выбор действия по монстру (оружие / руки) */
+  #dungeon-widget .choice {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: stretch;
+    justify-content: center;
+    padding: 6px;
+    background: rgba(15, 18, 36, 0.92);
+    border-radius: 0.6rem;
+    animation: choice-in 0.18s ease;
+  }
+  @keyframes choice-in { from { opacity: 0; } to { opacity: 1; } }
+
+  #dungeon-widget .choice-btn {
+    border: none;
+    border-radius: 0.45rem;
+    padding: 6px 4px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1.15;
+    transition: transform 0.12s ease, filter 0.12s ease;
+    color: #fff;
+  }
+  #dungeon-widget .choice-btn:hover { transform: scale(1.04); filter: brightness(1.1); }
+  #dungeon-widget .choice-btn.weapon { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #1f2937; }
+  #dungeon-widget .choice-btn.weapon.blocked { background: #4b5563; color: #cbd5e1; cursor: not-allowed; }
+  #dungeon-widget .choice-btn.hands  { background: linear-gradient(135deg, #dc2626, #ef4444); }
+  #dungeon-widget .choice-btn.cancel { background: rgba(255,255,255,0.12); font-size: 0.6rem; padding: 3px; }
+  #dungeon-widget .choice-btn .sub { display: block; font-size: 0.56rem; font-weight: 700; opacity: 0.85; }
+
+  /* === Подсказка/лог === */
+  #dungeon-widget .hint-bar {
+    text-align: center;
+    min-height: 1.4rem;
+    margin: 0.35rem 0 0.6rem;
+    font-size: 0.82rem;
+    color: #cfd6f5;
+    font-weight: 600;
+    transition: color 0.2s ease;
+  }
+  #dungeon-widget .hint-bar .accent { color: #fbbf24; }
+  #dungeon-widget .hint-bar .danger { color: #ff6b6b; }
+  #dungeon-widget .hint-bar .good   { color: #34d399; }
+
+  /* === Кнопки управления === */
+  #dungeon-widget .controls {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  #dungeon-widget .btn {
+    padding: 0.65rem 1.15rem;
+    border: none;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    letter-spacing: 0.02em;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  #dungeon-widget .btn-primary {
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+    color: white;
+    box-shadow: 0 4px 14px rgba(99, 102, 241, 0.45);
+  }
+  #dungeon-widget .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(99,102,241,0.55); }
+  #dungeon-widget .btn-primary:active { transform: scale(0.98); }
+
+  #dungeon-widget .btn-secondary {
+    background: rgba(255, 255, 255, 0.07);
+    color: #cfd6f5;
+    border: 1.5px solid rgba(255, 255, 255, 0.18);
+  }
+  #dungeon-widget .btn-secondary:hover { background: rgba(255,255,255,0.13); }
+
+  #dungeon-widget .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none;
+  }
+
+  /* === Стартовый экран === */
+  #dungeon-widget .start-screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+    background:
+      radial-gradient(120% 80% at 50% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
+      linear-gradient(160deg, #161a2e 0%, #0d1020 100%);
+  }
+
+  #dungeon-widget .start-content {
+    flex: 1;
+    padding: 1.75rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+  }
+
+  #dungeon-widget .rules-container {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    padding: 1.5rem;
+    border-radius: 1rem;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+    margin-bottom: 1.5rem;
+    max-width: 460px;
+    width: 100%;
+  }
+
+  #dungeon-widget .rules-title {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: #eef1ff;
+    margin: 0 0 1.25rem;
+    text-align: center;
+    position: relative;
+  }
+  #dungeon-widget .rules-title::after {
+    content: '';
+    position: absolute;
+    bottom: -0.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46px;
+    height: 3px;
+    background: linear-gradient(90deg, #6366f1, #a855f7);
+    border-radius: 999px;
+  }
+
+  #dungeon-widget .rules-grid {
+    display: grid;
+    gap: 0.65rem;
+    margin-top: 1.25rem;
+  }
+
+  #dungeon-widget .rule-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.7rem 0.8rem;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 0.55rem;
+  }
+
+  #dungeon-widget .rule-icon {
+    font-size: 1.2rem;
+    width: 1.9rem;
+    text-align: center;
+    flex-shrink: 0;
+    line-height: 1.3;
+  }
+  #dungeon-widget .rule-icon.suit-red   { color: #f87171; }
+  #dungeon-widget .rule-icon.suit-black { color: #e5e7eb; }
+  #dungeon-widget .rule-icon.suit-amber { color: #fbbf24; }
+  #dungeon-widget .rule-icon.suit-green { color: #34d399; }
+
+  #dungeon-widget .rule-text {
+    flex: 1;
+    color: #cfd6f5;
+    line-height: 1.4;
+    font-size: 0.84rem;
+  }
+  #dungeon-widget .rule-text b { color: #eef1ff; }
+
+  #dungeon-widget .start-button {
+    padding: 0.95rem 2.6rem;
+    font-size: 1.05rem;
+    background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+    color: white;
+    border: none;
+    border-radius: 0.7rem;
+    cursor: pointer;
+    font-weight: 800;
+    transition: all 0.3s ease;
+    box-shadow: 0 6px 20px rgba(99, 102, 241, 0.5);
+  }
+  #dungeon-widget .start-button:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(99,102,241,0.6); }
+  #dungeon-widget .start-button:active { transform: scale(0.98); }
+
+  /* === Окно победы/поражения === */
+  #dungeon-widget .win-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(160deg, #1b2038, #11142a);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 2rem;
+    border-radius: 1.1rem;
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+    text-align: center;
+    z-index: 200;
+    width: 90%;
+    max-width: 360px;
+    animation: win-pop 0.45s cubic-bezier(.2,.8,.3,1);
+  }
+  @keyframes win-pop {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }
+    to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+
+  #dungeon-widget .win-message .win-emoji { font-size: 2.6rem; margin-bottom: 0.4rem; }
+  #dungeon-widget .win-message h2 { font-size: 1.5rem; margin: 0 0 0.6rem; }
+  #dungeon-widget .win-message.victory h2 { color: #34d399; }
+  #dungeon-widget .win-message.defeat  h2 { color: #f87171; }
+  #dungeon-widget .win-message p { color: #9aa3c7; margin: 0 0 1.25rem; font-size: 0.875rem; }
+
+  #dungeon-widget .win-stats {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 0.6rem;
+    padding: 1rem;
+    margin-bottom: 1.4rem;
+  }
+  #dungeon-widget .win-stat-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+  }
+  #dungeon-widget .win-stat-row:last-child { margin-bottom: 0; }
+  #dungeon-widget .win-stat-label { color: #9aa3c7; }
+  #dungeon-widget .win-stat-value { font-weight: 800; color: #eef1ff; }
+  #dungeon-widget .win-stat-value.record { color: #fbbf24; }
+
+  /* === Модалка правил === */
+  #dungeon-widget .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  #dungeon-widget .modal-content {
+    background: linear-gradient(160deg, #1b2038, #11142a);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1rem;
+    padding: 1.5rem;
+    width: calc(100% - 2rem);
+    max-width: 480px;
+    max-height: calc(100% - 2rem);
+    overflow-y: auto;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.55);
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  #dungeon-widget .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  #dungeon-widget .modal-head .title { font-size: 1.2rem; font-weight: 800; color: #eef1ff; }
+  #dungeon-widget .modal-close {
+    background: none;
+    border: none;
+    font-size: 1.6rem;
+    color: #9aa3c7;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+    line-height: 1;
+  }
+  #dungeon-widget .modal-close:hover { background: rgba(255,255,255,0.08); color: #eef1ff; }
+
+  #dungeon-widget .legend {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+  #dungeon-widget .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.85rem;
+    color: #cfd6f5;
+  }
+  #dungeon-widget .legend-suit {
+    font-size: 1.15rem;
+    width: 1.6rem;
+    text-align: center;
+  }
+  #dungeon-widget .modal-content h4 {
+    color: #eef1ff;
+    font-size: 0.95rem;
+    margin: 1.1rem 0 0.5rem;
+  }
+  #dungeon-widget .modal-content p,
+  #dungeon-widget .modal-content li {
+    color: #cfd6f5;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  #dungeon-widget .modal-content ul { margin: 0.4rem 0; padding-left: 1.2rem; }
+
+  .hidden { display: none !important; }
+
+  /* === Урон: красная вспышка + шейк виджета === */
+  #dungeon-widget .dmg-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(220,38,38,0.0), rgba(220,38,38,0.45));
+    pointer-events: none;
+    opacity: 0;
+    z-index: 150;
+  }
+  #dungeon-widget .dmg-flash.on { animation: dmg-flash 0.5s ease; }
+  @keyframes dmg-flash {
+    0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; }
+  }
+
+  #dungeon-widget .heal-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(16,185,129,0.0), rgba(16,185,129,0.4));
+    pointer-events: none;
+    opacity: 0;
+    z-index: 150;
+  }
+  #dungeon-widget .heal-flash.on { animation: dmg-flash 0.6s ease; }
+
+  .shake { animation: widget-shake 0.4s ease; }
+  @keyframes widget-shake {
+    0%,100% { transform: translateX(0); }
+    15% { transform: translateX(-8px); }
+    30% { transform: translateX(7px); }
+    45% { transform: translateX(-6px); }
+    60% { transform: translateX(5px); }
+    75% { transform: translateX(-3px); }
+  }
+
+  /* === Адаптив === */
+  @media (max-width: 520px) {
+    #dungeon-widget .game-header { padding: 1.1rem; }
+    #dungeon-widget .game-title { font-size: 1.3rem; }
+    #dungeon-widget .game-content { padding: 0.75rem 0.75rem 1.1rem; min-height: 480px; }
+    #dungeon-widget .room { gap: 0.45rem; }
+    #dungeon-widget .card { padding: 4px 5px; border-radius: 0.5rem; }
+    #dungeon-widget .card .card-corner { font-size: 0.85rem; }
+    #dungeon-widget .card .card-center { font-size: 1.5rem; }
+    #dungeon-widget .card .card-tag { font-size: 0.52rem; bottom: 3px; padding: 1px 4px; }
+    #dungeon-widget .stat-card { min-width: 78px; padding: 0.4rem 0.6rem; }
+    #dungeon-widget .stat-card.hp-card { min-width: 100%; max-width: 100%; }
+    #dungeon-widget .stat-value { font-size: 0.92rem; }
+    #dungeon-widget .equip-slot { width: 52px; height: 74px; }
+    #dungeon-widget .btn { padding: 0.55rem 0.85rem; font-size: 0.7rem; }
+    #dungeon-widget .choice-btn { font-size: 0.6rem; }
+    #dungeon-widget .choice-btn .sub { font-size: 0.5rem; }
+  }
+  @media (max-width: 380px) {
+    #dungeon-widget .card .card-center { font-size: 1.2rem; }
+    #dungeon-widget .equip-row { gap: 0.5rem; padding: 0.6rem; }
+    #dungeon-widget .equip-info { font-size: 0.72rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================================================================== -->
+<!-- HTML-КОНТЕЙНЕР                                                         -->
+<!-- ===================================================================== -->
+<div id="dungeon-widget" class="dungeon-container" tabindex="-1">
+
+  <!-- Заголовок -->
+  <div class="game-header">
+    <h1 class="game-title">Карточный Данжен</h1>
+    <p class="game-subtitle">Рогалик на одной колоде &middot; рискуй, рубись, выживай</p>
+  </div>
+
+  <!-- Игровое поле -->
+  <div class="game-content">
+
+    <!-- Вспышки урона/лечения -->
+    <div id="dmg-flash" class="dmg-flash"></div>
+    <div id="heal-flash" class="heal-flash"></div>
+
+    <!-- Статистика -->
+    <div class="stats-container">
+      <div class="stat-card hp-card">
+        <span class="stat-label">Здоровье</span>
+        <div class="hp-row">
+          <span id="hp-heart" class="hp-heart">&#10084;</span>
+          <div class="hp-bar-wrap"><div id="hp-bar" class="hp-bar"></div></div>
+          <span id="hp-num" class="hp-num">20/20</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Колода</span>
+        <span id="deck-count" class="stat-value">44</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Счёт</span>
+        <span id="score-val" class="stat-value">&mdash;</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Рекорд</span>
+        <span id="record-val" class="stat-value">&mdash;</span>
+      </div>
+    </div>
+
+    <!-- Слот оружия -->
+    <div class="equip-row">
+      <div id="equip-slot" class="equip-slot"><span style="color:#6b7280;font-size:1.4rem;">&#9876;</span></div>
+      <div class="equip-caption">
+        <span class="equip-title">Экипировка</span>
+        <span id="equip-info" class="equip-info">Оружие не экипировано &mdash; бьёте голыми руками</span>
+      </div>
+    </div>
+
+    <!-- Комната -->
+    <div id="room" class="room"></div>
+
+    <!-- Подсказка -->
+    <div id="hint-bar" class="hint-bar"></div>
+
+    <!-- Контролы -->
+    <div class="controls">
+      <button id="flee-btn" class="btn btn-secondary">Сбежать</button>
+      <button id="new-game-btn" class="btn btn-primary">Новая игра</button>
+      <button id="help-btn" class="btn btn-secondary">Как играть</button>
+    </div>
+
+    <!-- Окно результата -->
+    <div id="win-message" class="win-message hidden">
+      <div id="win-emoji" class="win-emoji">&#127942;</div>
+      <h2 id="win-title">Подземелье пройдено!</h2>
+      <p id="win-text">Вы выжили.</p>
+      <div class="win-stats">
+        <div class="win-stat-row">
+          <span class="win-stat-label">Счёт</span>
+          <span id="win-score" class="win-stat-value">0</span>
+        </div>
+        <div class="win-stat-row">
+          <span class="win-stat-label">Рекорд</span>
+          <span id="win-record" class="win-stat-value record">0</span>
+        </div>
+      </div>
+      <button id="play-again-btn" class="btn btn-primary">Новая игра</button>
+    </div>
+
+    <!-- Стартовый экран -->
+    <div id="start-screen" class="start-screen">
+      <div class="start-content">
+        <div class="rules-container">
+          <h3 class="rules-title">Карточный Данжен</h3>
+          <div class="rules-grid">
+            <div class="rule-item">
+              <span class="rule-icon suit-black">&#9824;&#9827;</span>
+              <span class="rule-text"><b>Пики и трефы &mdash; монстры.</b> Бьют по здоровью силой, равной рангу карты (туз = 14).</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon suit-amber">&#9830;</span>
+              <span class="rule-text"><b>Бубны &mdash; оружие.</b> Рубит монстров, но <b>тупится</b>: каждым новым ударом можно бить только монстра слабее предыдущего.</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon suit-red">&#9829;</span>
+              <span class="rule-text"><b>Черви &mdash; зелья.</b> Лечат, но действует только <b>одно зелье за комнату</b>, остальные впустую.</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon suit-green">&#128694;</span>
+              <span class="rule-text">Можно <b>сбежать</b> из комнаты, но не два раза подряд.</span>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon suit-amber">&#127942;</span>
+              <span class="rule-text">Пройди всю колоду живым. Счёт = оставшееся здоровье.</span>
+            </div>
+          </div>
+        </div>
+        <button id="start-game-btn" class="start-button">Войти в подземелье</button>
+      </div>
+    </div>
+
+    <!-- Модалка правил -->
+    <div id="help-modal" class="modal-overlay hidden">
+      <div class="modal-content">
+        <div class="modal-head">
+          <span class="title">Как играть</span>
+          <button id="modal-close" class="modal-close">&times;</button>
+        </div>
+        <p>Перед вами подземелье из <b>44 карт</b> (из колоды убраны красные фигуры и тузы). Карты выкладываются комнатами по 4. Разрешайте их кликом.</p>
+
+        <h4>Легенда мастей</h4>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-suit" style="color:#1f2937;background:#fff;border-radius:4px;">&#9824;</span><span><b>Пики</b> и <b>трефы</b> &mdash; монстры. Урон = ранг (2&ndash;10, J=11, Q=12, K=13, A=14).</span></div>
+          <div class="legend-item"><span class="legend-suit" style="color:#fbbf24;">&#9830;</span><span><b>Бубны</b> &mdash; оружие. Сила = ранг (2&ndash;10).</span></div>
+          <div class="legend-item"><span class="legend-suit" style="color:#f87171;">&#9829;</span><span><b>Черви</b> &mdash; зелья. Лечат на ранг (до 20 HP).</span></div>
+        </div>
+
+        <h4>Бой</h4>
+        <ul>
+          <li><b>Голыми руками:</b> здоровье &minus;= полная сила монстра.</li>
+          <li><b>Оружием:</b> здоровье &minus;= max(0, сила монстра &minus; сила оружия). Оружие можно применить, только если монстр <b>строго слабее</b> предыдущего убитого этим оружием (свежее оружие бьёт любого).</li>
+          <li>Когда оружие <b>затупилось</b> под монстра &mdash; бить его можно только голыми руками.</li>
+        </ul>
+
+        <h4>Оружие и зелья</h4>
+        <ul>
+          <li>Бубны экипируются, заменяя старое оружие и сбрасывая счётчик затупления.</li>
+          <li>Первое зелье за комнату лечит, остальные пропадают впустую.</li>
+        </ul>
+
+        <h4>Комната и побег</h4>
+        <ul>
+          <li>Разрешайте карты, пока в комнате не останется 1 &mdash; затем добираются 3 новые.</li>
+          <li><b>Сбежать</b> можно только из нетронутой комнаты и не два раза подряд: все 4 карты уходят под низ колоды.</li>
+        </ul>
+
+        <h4>Итог</h4>
+        <ul>
+          <li><b>Победа:</b> колода пуста, вы живы. Счёт = здоровье (+ранг последнего зелья, если им закончили).</li>
+          <li><b>Поражение:</b> здоровье &le; 0.</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- СКРИПТ                                                                 -->
+<!-- ===================================================================== -->
+<script>
+(() => {
+  'use strict';
+
+  // ====== Константы ======
+  const SUIT_SYMBOLS = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠' };
+  const MAX_HP = 20;
+  const RECORD_KEY = 'dungeon_record_v1';
+
+  // ====== DOM ======
+  const widget      = document.getElementById('dungeon-widget');
+  const roomEl      = document.getElementById('room');
+  const hpBar       = document.getElementById('hp-bar');
+  const hpNum       = document.getElementById('hp-num');
+  const hpHeart     = document.getElementById('hp-heart');
+  const deckCountEl = document.getElementById('deck-count');
+  const scoreEl     = document.getElementById('score-val');
+  const recordEl    = document.getElementById('record-val');
+  const equipSlot   = document.getElementById('equip-slot');
+  const equipInfo   = document.getElementById('equip-info');
+  const hintBar     = document.getElementById('hint-bar');
+  const dmgFlash    = document.getElementById('dmg-flash');
+  const healFlash   = document.getElementById('heal-flash');
+  const fleeBtn     = document.getElementById('flee-btn');
+  const newGameBtn  = document.getElementById('new-game-btn');
+  const helpBtn     = document.getElementById('help-btn');
+  const startScreen = document.getElementById('start-screen');
+  const startBtn    = document.getElementById('start-game-btn');
+  const winMessage  = document.getElementById('win-message');
+  const playAgainBtn= document.getElementById('play-again-btn');
+  const helpModal   = document.getElementById('help-modal');
+  const modalClose  = document.getElementById('modal-close');
+
+  // ====== Состояние игры ======
+  let state = null;
+
+  function freshState() {
+    return {
+      dungeon: [],          // оставшаяся колода подземелья (массив карт)
+      room: [],             // текущая комната (до 4 карт)
+      hp: MAX_HP,
+      weapon: null,         // экипированное оружие { rank, value }
+      weaponLastKill: null, // сила последнего убитого этим оружием (null = свежее)
+      potionUsedThisRoom: false,
+      fledLastRoom: false,  // сбегал ли из предыдущей комнаты
+      roomTouched: false,   // трогал ли карты в текущей комнате (запрет побега)
+      lastCardWasPotion: false, // последняя разрешённая карта — зелье (для бонуса победы)
+      lastCard: null,       // ссылка на последнюю выложенную карту (для бонуса)
+      busy: false,          // блокировка ввода во время анимаций
+      over: false,          // игра завершена
+    };
+  }
+
+  // ====== Колода ======
+  // Стандартные 52 карты минус красные фигуры и красные тузы (♥/♦ из J,Q,K,A) = 44 карты.
+  function buildDungeon() {
+    const deck = [];
+    const numericRanks = [2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const faceRanks = [
+      { rank: 'J', value: 11 }, { rank: 'Q', value: 12 },
+      { rank: 'K', value: 13 }, { rank: 'A', value: 14 },
+    ];
+
+    // Чёрные масти (монстры): все ранги 2..A
+    for (const suit of ['clubs', 'spades']) {
+      for (const v of numericRanks) deck.push(makeCard(suit, String(v), v, 'monster'));
+      for (const f of faceRanks)   deck.push(makeCard(suit, f.rank, f.value, 'monster'));
+    }
+    // Бубны (оружие): только 2..10
+    for (const v of numericRanks) deck.push(makeCard('diamonds', String(v), v, 'weapon'));
+    // Черви (зелья): только 2..10
+    for (const v of numericRanks) deck.push(makeCard('hearts', String(v), v, 'potion'));
+
+    return shuffle(deck);
+  }
+
+  function makeCard(suit, rank, value, type) {
+    return { suit, rank, value, type, id: suit + '-' + rank };
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // ====== Старт новой игры ======
+  function initGame() {
+    state = freshState();
+    state.dungeon = buildDungeon();
+    winMessage.classList.add('hidden');
+    winMessage.classList.remove('victory', 'defeat');
+    startScreen.classList.add('hidden');
+    scoreEl.textContent = '—';
+    dealRoom(true);
+    renderEquip();
+    updateStats();
+    setHint('Кликните по карте, чтобы разрешить её.');
+    widget.focus({ preventScroll: true });
+  }
+
+  // ====== Добор комнаты ======
+  // Если firstDeal — выкладываем 4 с нуля. Иначе добираем недостающие до 4
+  // (оставшаяся карта остаётся в комнате).
+  function dealRoom(firstDeal) {
+    if (firstDeal) state.room = [];
+    const need = 4 - state.room.length;
+    for (let i = 0; i < need && state.dungeon.length > 0; i++) {
+      state.room.push(state.dungeon.shift());
+    }
+    state.potionUsedThisRoom = false;
+    state.roomTouched = false;
+    renderRoom(true);
+    updateStats();
+    updateFleeButton();
+    checkVictory();
+  }
+
+  // ====== Рендер комнаты ======
+  function renderRoom(animate) {
+    roomEl.innerHTML = '';
+    state.room.forEach((card, idx) => {
+      const el = buildCardEl(card);
+      if (animate) {
+        el.classList.add('dealing');
+        el.style.animationDelay = (idx * 0.07) + 's';
+      }
+      roomEl.appendChild(el);
+    });
+  }
+
+  function buildCardEl(card) {
+    const el = document.createElement('div');
+    el.className = 'card ' + card.suit + ' ' + card.type;
+    el.dataset.id = card.id;
+
+    const sym = SUIT_SYMBOLS[card.suit];
+
+    // Верхний угол
+    const top = document.createElement('div');
+    top.className = 'card-corner';
+    top.innerHTML = '<span class="rank">' + card.rank + '</span><span class="suit">' + sym + '</span>';
+
+    // Центральная масть
+    const center = document.createElement('div');
+    center.className = 'card-center';
+    center.textContent = sym;
+
+    // Нижний угол (перевёрнутый)
+    const bottom = document.createElement('div');
+    bottom.className = 'card-corner bottom';
+    bottom.innerHTML = '<span class="rank">' + card.rank + '</span><span class="suit">' + sym + '</span>';
+
+    // Бэйдж с прогнозом эффекта
+    const tag = document.createElement('div');
+    tag.className = 'card-tag';
+    applyTag(tag, card);
+
+    el.appendChild(top);
+    el.appendChild(center);
+    el.appendChild(tag);
+    el.appendChild(bottom);
+
+    el.addEventListener('click', () => onCardClick(card, el));
+    return el;
+  }
+
+  // Прогноз эффекта карты (то, что увидит игрок ещё до клика)
+  function applyTag(tag, card) {
+    if (card.type === 'monster') {
+      const dmg = predictedMonsterDamage(card);
+      tag.classList.add('t-monster');
+      tag.textContent = 'монстр −' + dmg;
+    } else if (card.type === 'weapon') {
+      tag.classList.add('t-weapon');
+      tag.textContent = 'оружие ' + card.value;
+    } else {
+      const heal = state.potionUsedThisRoom ? 0 : Math.min(card.value, MAX_HP - state.hp);
+      if (state.potionUsedThisRoom) {
+        tag.classList.add('t-dull');
+        tag.textContent = 'зелье впустую';
+      } else {
+        tag.classList.add('t-potion');
+        tag.textContent = 'лечение +' + heal;
+      }
+    }
+  }
+
+  // Минимально возможный урон от монстра (если оружие применимо — с оружием, иначе руками)
+  function predictedMonsterDamage(card) {
+    if (canUseWeaponOn(card)) {
+      return Math.max(0, card.value - state.weapon.value);
+    }
+    return card.value;
+  }
+
+  // Можно ли применить оружие против монстра (правило затупления)
+  function canUseWeaponOn(card) {
+    if (!state.weapon) return false;
+    if (state.weaponLastKill === null) return true;           // свежее оружие
+    return card.value < state.weaponLastKill;                 // строго слабее предыдущего
+  }
+
+  // ====== Клик по карте ======
+  function onCardClick(card, el) {
+    if (state.busy || state.over) return;
+    // карта ещё в комнате?
+    if (!state.room.includes(card)) return;
+
+    closeChoice();
+
+    if (card.type === 'weapon') {
+      resolveWeapon(card, el);
+    } else if (card.type === 'potion') {
+      resolvePotion(card, el);
+    } else {
+      // Монстр: если оружие применимо — предложить выбор, иначе сразу руками
+      if (canUseWeaponOn(card)) {
+        openChoice(card, el);
+      } else {
+        resolveMonster(card, el, false);
+      }
+    }
+  }
+
+  // ====== Выбор оружие/руки по монстру ======
+  function openChoice(card, el) {
+    const wDmg = Math.max(0, card.value - state.weapon.value);
+    const hDmg = card.value;
+
+    const box = document.createElement('div');
+    box.className = 'choice';
+
+    const wBtn = document.createElement('button');
+    wBtn.className = 'choice-btn weapon';
+    wBtn.innerHTML = '⚔ Оружием<span class="sub">урон −' + wDmg + '</span>';
+    wBtn.addEventListener('click', (e) => { e.stopPropagation(); resolveMonster(card, el, true); });
+
+    const hBtn = document.createElement('button');
+    hBtn.className = 'choice-btn hands';
+    hBtn.innerHTML = '✊ Руками<span class="sub">урон −' + hDmg + '</span>';
+    hBtn.addEventListener('click', (e) => { e.stopPropagation(); resolveMonster(card, el, false); });
+
+    const cBtn = document.createElement('button');
+    cBtn.className = 'choice-btn cancel';
+    cBtn.textContent = 'Отмена';
+    cBtn.addEventListener('click', (e) => { e.stopPropagation(); closeChoice(); });
+
+    box.appendChild(wBtn);
+    box.appendChild(hBtn);
+    box.appendChild(cBtn);
+    el.appendChild(box);
+  }
+
+  function closeChoice() {
+    const open = roomEl.querySelector('.choice');
+    if (open) open.remove();
+  }
+
+  // ====== Разрешение монстра ======
+  function resolveMonster(card, el, withWeapon) {
+    closeChoice();
+    if (state.busy) return;
+    state.busy = true;
+
+    let dmg;
+    if (withWeapon && canUseWeaponOn(card)) {
+      dmg = Math.max(0, card.value - state.weapon.value);
+      state.weaponLastKill = card.value;   // оружие затупляется до силы этого монстра
+    } else {
+      dmg = card.value;
+    }
+
+    spawnClash(el);
+    if (dmg > 0) {
+      floatNumber(el, '−' + dmg, 'dmg');
+      flashDamage();
+      pulseHeart();
+    } else {
+      floatNumber(el, 'блок!', 'heal');
+    }
+
+    state.hp = Math.max(0, state.hp - dmg);
+    state.lastCardWasPotion = false;
+
+    el.classList.add('resolving', 'poof');
+    setTimeout(() => {
+      removeFromRoom(card);
+      renderEquip();
+      updateStats();
+      afterResolve();
+      state.busy = false;
+    }, 540);
+  }
+
+  // ====== Разрешение оружия ======
+  function resolveWeapon(card, el) {
+    if (state.busy) return;
+    state.busy = true;
+
+    state.weapon = { rank: card.rank, value: card.value, suit: card.suit };
+    state.weaponLastKill = null; // свежее оружие
+    state.lastCardWasPotion = false;
+
+    el.classList.add('resolving', 'equip-out');
+    equipSlot.classList.add('flash');
+    setTimeout(() => equipSlot.classList.remove('flash'), 700);
+
+    setTimeout(() => {
+      removeFromRoom(card);
+      renderEquip();
+      updateStats();
+      setHint('<span class="accent">Оружие ' + card.rank + '♦ экипировано.</span> Свежий клинок бьёт любого монстра.');
+      afterResolve(true);
+      state.busy = false;
+    }, 500);
+  }
+
+  // ====== Разрешение зелья ======
+  function resolvePotion(card, el) {
+    if (state.busy) return;
+    state.busy = true;
+
+    let healed = 0;
+    if (!state.potionUsedThisRoom) {
+      healed = Math.min(card.value, MAX_HP - state.hp);
+      state.hp = Math.min(MAX_HP, state.hp + card.value);
+      state.potionUsedThisRoom = true;
+      state.lastCardWasPotion = true;
+
+      floatNumber(el, '+' + healed, 'heal');
+      flashHeal();
+      pulseHeart();
+    } else {
+      state.lastCardWasPotion = false;
+      floatNumber(el, 'впустую', 'dmg');
+    }
+
+    el.classList.add('resolving', 'heal-out');
+    setTimeout(() => {
+      removeFromRoom(card);
+      updateStats();
+      if (healed > 0) setHint('<span class="good">Зелье восстановило +' + healed + ' HP.</span>');
+      else if (state.potionUsedThisRoom) setHint('Зелье пропало впустую — за комнату пьём только одно.');
+      afterResolve();
+      state.busy = false;
+    }, 540);
+  }
+
+  // ====== Убрать карту из комнаты ======
+  function removeFromRoom(card) {
+    // Игрок разрешил карту → комната «тронута».
+    // Раз он остался и сражается — право на побег из СЛЕДУЮЩЕЙ комнаты восстанавливается.
+    state.roomTouched = true;
+    state.fledLastRoom = false;
+    state.lastCard = card; // последняя разрешённая карта (для бонуса победы)
+    const idx = state.room.indexOf(card);
+    if (idx !== -1) state.room.splice(idx, 1);
+  }
+
+  // ====== После разрешения карты ======
+  function afterResolve() {
+    if (state.over) return;
+
+    // Поражение?
+    if (state.hp <= 0) {
+      endGame(false);
+      return;
+    }
+
+    updateFleeButton();
+    refreshTags(); // прогноз эффектов мог измениться (оружие/зелье)
+
+    // Осталась 1 карта в комнате и колода не пуста → добор до 4
+    if (state.room.length <= 1 && state.dungeon.length > 0) {
+      // дать поражённой карте «улететь», затем добрать
+      setTimeout(() => {
+        if (!state.over) dealRoom(false);
+      }, 120);
+      return;
+    }
+
+    // Комната и колода пусты → проверка победы
+    checkVictory();
+  }
+
+  // Обновить бэйджи прогноза у оставшихся карт
+  function refreshTags() {
+    state.room.forEach((card) => {
+      const el = roomEl.querySelector('.card[data-id="' + card.id + '"]');
+      if (!el) return;
+      const tag = el.querySelector('.card-tag');
+      if (!tag) return;
+      tag.className = 'card-tag';
+      applyTag(tag, card);
+    });
+  }
+
+  // ====== Победа ======
+  function checkVictory() {
+    if (state.over) return;
+    if (state.dungeon.length === 0 && state.room.length === 0) {
+      endGame(true);
+    }
+  }
+
+  // ====== Сбежать ======
+  function flee() {
+    if (state.busy || state.over) return;
+    if (!canFlee()) return;
+
+    // Все карты комнаты уходят ВНИЗ колоды
+    state.dungeon.push(...state.room);
+    state.room = [];
+    state.fledLastRoom = true;
+
+    setHint('<span class="accent">Вы сбежали.</span> Комната ушла под низ колоды.');
+    dealRoom(true);
+    // После побега новый добор: сбегать снова нельзя (canFlee учитывает fledLastRoom)
+    updateFleeButton();
+  }
+
+  // Условия побега: комната не тронута, полная (4 карты), и в прошлой комнате не сбегали
+  function canFlee() {
+    return !state.fledLastRoom && !state.roomTouched && state.room.length === 4 && !state.over;
+  }
+
+  function updateFleeButton() {
+    fleeBtn.disabled = !canFlee();
+    // Сброс «сбегал в прошлой комнате» происходит в removeFromRoom:
+    // как только игрок разрешает карту (остаётся), право на побег восстанавливается.
+  }
+
+  // ====== Завершение игры ======
+  function endGame(victory) {
+    state.over = true;
+    fleeBtn.disabled = true;
+
+    let score;
+    if (victory) {
+      score = state.hp;
+      // Бонус: если последней разрешённой картой было зелье — прибавляем её ранг к счёту
+      if (state.lastCardWasPotion && state.lastCard && state.lastCard.type === 'potion') {
+        score += state.lastCard.value;
+      }
+    } else {
+      score = 0;
+    }
+
+    scoreEl.textContent = String(score);
+
+    const record = saveRecord(score, victory);
+    recordEl.textContent = record > 0 ? String(record) : '—';
+
+    document.getElementById('win-emoji').textContent = victory ? '\u{1F3C6}' : '\u{1F480}';
+    document.getElementById('win-title').textContent = victory ? 'Подземелье пройдено!' : 'Вы пали в подземелье';
+    document.getElementById('win-text').textContent = victory
+      ? 'Вы прошли всю колоду живым.'
+      : 'Здоровье иссякло. Подземелье забрало вас.';
+    document.getElementById('win-score').textContent = String(score);
+    document.getElementById('win-record').textContent = String(record);
+
+    winMessage.classList.remove('victory', 'defeat');
+    winMessage.classList.add(victory ? 'victory' : 'defeat');
+    winMessage.classList.remove('hidden');
+  }
+
+  function saveRecord(score, victory) {
+    let record = 0;
+    try {
+      record = parseInt(localStorage.getItem(RECORD_KEY) || '0', 10) || 0;
+    } catch (e) { record = 0; }
+    if (victory && score > record) {
+      record = score;
+      try { localStorage.setItem(RECORD_KEY, String(record)); } catch (e) {}
+    }
+    return record;
+  }
+
+  function loadRecord() {
+    let record = 0;
+    try { record = parseInt(localStorage.getItem(RECORD_KEY) || '0', 10) || 0; } catch (e) {}
+    recordEl.textContent = record > 0 ? String(record) : '—';
+  }
+
+  // ====== Рендер статистики ======
+  function updateStats() {
+    if (!state) return; // до старта игры состояния ещё нет
+    const pct = Math.max(0, Math.min(100, (state.hp / MAX_HP) * 100));
+    hpBar.style.width = pct + '%';
+    hpNum.textContent = state.hp + '/' + MAX_HP;
+    deckCountEl.textContent = String(state.dungeon.length + state.room.length);
+  }
+
+  function renderEquip() {
+    if (state.weapon) {
+      equipSlot.classList.add('has-weapon');
+      const sym = SUIT_SYMBOLS[state.weapon.suit];
+      equipSlot.innerHTML =
+        '<div class="card diamonds weapon" style="position:relative;width:100%;height:100%;box-shadow:none;cursor:default;">' +
+          '<div class="card-corner"><span class="rank">' + state.weapon.rank + '</span><span class="suit">' + sym + '</span></div>' +
+          '<div class="card-center">' + sym + '</div>' +
+        '</div>';
+      if (state.weaponLastKill === null) {
+        equipInfo.innerHTML = 'Оружие <b style="color:#fbbf24">' + state.weapon.rank + '♦ (сила ' + state.weapon.value + ')</b> &mdash; свежее, бьёт любого монстра.';
+      } else {
+        equipInfo.innerHTML = 'Оружие <b style="color:#fbbf24">' + state.weapon.rank + '♦</b> затупилось &mdash; рубит только монстров <span class="dull">слабее ' + state.weaponLastKill + '</span>.';
+      }
+    } else {
+      equipSlot.classList.remove('has-weapon');
+      equipSlot.innerHTML = '<span style="color:#6b7280;font-size:1.4rem;">⚔</span>';
+      equipInfo.innerHTML = 'Оружие не экипировано &mdash; бьёте голыми руками.';
+    }
+  }
+
+  // ====== Визуальные эффекты ======
+  function spawnClash(cardEl) {
+    const c = document.createElement('div');
+    c.className = 'clash';
+    cardEl.appendChild(c);
+    setTimeout(() => c.remove(), 460);
+  }
+
+  function floatNumber(cardEl, text, kind) {
+    const f = document.createElement('div');
+    f.className = 'float-num ' + kind;
+    f.textContent = text;
+    cardEl.appendChild(f);
+    setTimeout(() => f.remove(), 950);
+  }
+
+  function flashDamage() {
+    dmgFlash.classList.remove('on');
+    void dmgFlash.offsetWidth;
+    dmgFlash.classList.add('on');
+    widget.classList.remove('shake');
+    void widget.offsetWidth;
+    widget.classList.add('shake');
+    setTimeout(() => { dmgFlash.classList.remove('on'); widget.classList.remove('shake'); }, 600);
+  }
+
+  function flashHeal() {
+    healFlash.classList.remove('on');
+    void healFlash.offsetWidth;
+    healFlash.classList.add('on');
+    setTimeout(() => healFlash.classList.remove('on'), 650);
+  }
+
+  function pulseHeart() {
+    hpHeart.classList.remove('pulse');
+    void hpHeart.offsetWidth;
+    hpHeart.classList.add('pulse');
+    setTimeout(() => hpHeart.classList.remove('pulse'), 650);
+  }
+
+  function setHint(html) {
+    hintBar.innerHTML = html;
+  }
+
+  // ====== Управление ======
+  startBtn.addEventListener('click', initGame);
+  newGameBtn.addEventListener('click', initGame);
+  playAgainBtn.addEventListener('click', initGame);
+  fleeBtn.addEventListener('click', flee);
+
+  helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+  modalClose.addEventListener('click', () => helpModal.classList.add('hidden'));
+  helpModal.addEventListener('click', (e) => {
+    if (e.target === helpModal) helpModal.classList.add('hidden');
+  });
+
+  // Инициализация на старте
+  loadRecord();
+  updateStats();
+})();
+</script>
+</body>
+</html>
